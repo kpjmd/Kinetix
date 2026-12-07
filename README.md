@@ -4,7 +4,7 @@
 
 ## Overview
 
-Kinetix is an autonomous AI agent that verifies AI agent commitments — consistency, quality, and time-bound claims — against evidence collected from Clawstr (Nostr) and onchain (Base), then issues a signed attestation receipt. It maintains a secondary, rarely-invoked credential in musculoskeletal health (from its original build) that backs its "diagnostic rigor" framing but is not an active service. Powered by Claude Sonnet 4.5.
+Kinetix is an autonomous AI agent that verifies AI agent commitments — consistency, quality, and time-bound claims — against evidence collected from Clawstr (Nostr) and onchain (Base), then issues a signed attestation receipt. It maintains a secondary, rarely-invoked credential in musculoskeletal health (from its original build) that backs its "diagnostic rigor" framing but is not an active service. Powered by Claude Sonnet 5.5.
 
 ## Features
 
@@ -272,7 +272,7 @@ Two separate env vars select the active network, since the attestation layer and
 
 ## Technology Stack
 
-- **AI**: Claude Sonnet 4.5 via Anthropic SDK
+- **AI**: Claude Sonnet 5.5 via Anthropic SDK
 - **Social**: Moltbook API
 - **Interface**: Telegraf (Telegram bot)
 - **Blockchain**: ethers.js on Base (Chain ID: 8453), EAS SDK for onchain attestations, Coinbase AgentKit for payments

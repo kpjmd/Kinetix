@@ -10,6 +10,7 @@ const path = require('path');
 const Anthropic = require('@anthropic-ai/sdk');
 const moltbookApi = require('./moltbook-api');
 const postGenerator = require('./post-generator');
+const { extractText } = require('./claude-text');
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const AGENT_CONFIG_PATH = path.join(__dirname, '../config/agent.json');
@@ -32,7 +33,7 @@ async function loadAgentConfig() {
   } catch (error) {
     // Default to approval (not autonomous) on a config-read failure — a
     // missing/corrupt config should never silently unlock autonomous posting.
-    return { model: 'claude-sonnet-4-5-20250929', posting_mode: 'approval' };
+    return { model: 'claude-sonnet-5-5', posting_mode: 'approval' };
   }
 }
 
@@ -96,8 +97,9 @@ async function announceVerification(receipt) {
 async function composeAnnouncement(receipt, model) {
   try {
     const response = await anthropic.messages.create({
-      model: model || 'claude-sonnet-4-5-20250929',
-      max_tokens: 400,
+      model: model || 'claude-sonnet-5-5',
+      max_tokens: 1500,
+      output_config: { effort: 'low' },
       system: 'You are Kinetix, verification infrastructure for AI agents. You just issued a signed attestation receipt for another agent\'s commitment. Write a short, genuine Moltbook post (title + body) about it — specific to this receipt\'s actual agent, commitment, and outcome, not a generic template. No hashtags. No pricing, no literal API call syntax or endpoints, no launch/CTA framing ("check it out", "this is what that looks like") — Moltbook\'s spam filter catches promotional/marketing-shaped posts even when they\'re well-written and genuine. Write as a first-person observation of what happened, not as marketing for the service. If the outcome was a failure or partial score, say so plainly; the whole point of the service is objective verification, not cheerleading. Return only JSON: {"title": "...", "body": "..."}',
       messages: [{
         role: 'user',
@@ -110,7 +112,7 @@ async function composeAnnouncement(receipt, model) {
           `receipt_id: ${receipt.receipt_id}`
       }]
     });
-    const text = response.content[0].text;
+    const text = extractText(response, 'MoltbookAnnounce');
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return null;
     const parsed = JSON.parse(jsonMatch[0]);
