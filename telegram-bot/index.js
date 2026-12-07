@@ -2,6 +2,7 @@ const { Telegraf } = require('telegraf');
 const fs = require('fs').promises;
 const path = require('path');
 const Anthropic = require('@anthropic-ai/sdk');
+const { extractText } = require('../utils/claude-text');
 require('dotenv').config();
 
 // Third-party SDKs (e.g. @coinbase/agentkit's fire-and-forget analytics calls)
@@ -146,7 +147,7 @@ bot.command('status', async (ctx) => {
       `🟢 Agent: Active\n` +
       `🤖 Mode: ${agentConfig.posting_mode}\n` +
       `📝 Model: ${agentConfig.model}\n` +
-      `🌡️ Temperature: ${agentConfig.temperature}\n\n` +
+      `🧠 Effort: ${agentConfig.effort || 'medium'}\n\n` +
       `💾 Storage: ${persistenceLine}\n` +
       `🔎 Active Verifications: ${activeCommitments.length}\n` +
       `✍️ Attestations Issued: ${allAttestations.length}\n` +
@@ -1905,6 +1906,10 @@ bot.on('text', async (ctx) => {
 });
 
 // Chat with Kinetix using Claude
+// Shown when Claude returns no text (a refusal, or thinking used the whole
+// max_tokens budget) instead of crashing on a missing text block.
+const NO_REPLY_TEXT = "I couldn't produce a reply to that one. Try rephrasing?";
+
 async function chatWithKinetix(message) {
   const systemPrompt = buildSystemPrompt() +
     `\n\nYou have access to Moltbook, Clawstr (Nostr), and Verification tools. Use them when the user asks about these actions:
@@ -1967,7 +1972,7 @@ When using tools, provide natural responses explaining what you did.`;
   const response = await anthropic.messages.create({
     model: agentConfig.model,
     max_tokens: agentConfig.max_tokens,
-    temperature: agentConfig.temperature,
+    output_config: { effort: agentConfig.effort || 'medium' },
     system: systemPrompt,
     tools: allTools,
     messages: [{
@@ -2030,7 +2035,7 @@ When using tools, provide natural responses explaining what you did.`;
         const followUp = await anthropic.messages.create({
           model: agentConfig.model,
           max_tokens: agentConfig.max_tokens,
-          temperature: agentConfig.temperature,
+          output_config: { effort: agentConfig.effort || 'medium' },
           system: systemPrompt,
           tools: allTools,
           messages: [
@@ -2040,14 +2045,14 @@ When using tools, provide natural responses explaining what you did.`;
           ]
         });
 
-        return followUp.content[0].text;
+        return extractText(followUp, 'Telegram') || NO_REPLY_TEXT;
       } catch (error) {
         return `I tried to perform that action but encountered an error: ${error.message}`;
       }
     }
   }
 
-  return response.content[0].text;
+  return extractText(response, 'Telegram') || NO_REPLY_TEXT;
 }
 
 // Build system prompt from personality

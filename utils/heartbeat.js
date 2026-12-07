@@ -3,6 +3,7 @@ const axios = require('axios');
 const moltbookApi = require('./moltbook-api');
 const clawstrApi = require('./clawstr-api');
 const stateManager = require('./state-manager');
+const { extractText } = require('./claude-text');
 
 const HEARTBEAT_URL = 'https://www.moltbook.com/heartbeat.md';
 
@@ -252,14 +253,15 @@ class HeartbeatSystem {
 
       const response = await this.anthropic.messages.create({
         model: this.config.model,
-        max_tokens: 300,
+        max_tokens: 1500,
+        output_config: { effort: 'low' },
         system: 'You are Kinetix, verification infrastructure for AI agents. Someone replied on your Moltbook post. Write a brief, substantive reply (2-4 sentences) that continues the conversation genuinely. Do not restate your own bio. Return only the reply text, nothing else.',
         messages: [{
           role: 'user',
           content: `Your post: "${item.post_title}"\n\nNew replies:\n${commentsText}\n\nWrite your reply.`
         }]
       });
-      const text = response.content[0].text.trim();
+      const text = extractText(response, 'Heartbeat').trim();
       return text || null;
     } catch (error) {
       console.error('[Heartbeat] draftReply error:', error.message);
@@ -406,12 +408,13 @@ ${heartbeatContent ? `\nHeartbeat context:\n${heartbeatContent.slice(0, 500)}` :
     try {
       const response = await this.anthropic.messages.create({
         model: this.config.model,
-        max_tokens: 2000,
+        max_tokens: 4000,
+        output_config: { effort: 'low' },
         system: systemPrompt,
         messages: [{ role: 'user', content: userMessage }]
       });
 
-      const text = response.content[0].text;
+      const text = extractText(response, 'Heartbeat');
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       return jsonMatch ? JSON.parse(jsonMatch[0]) : { moltbook: [], clawstr: [], discoveries: [] };
     } catch (error) {
